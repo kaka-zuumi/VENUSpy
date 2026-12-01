@@ -77,12 +77,24 @@ try:
 except ImportError:
   print("#VENUS WARNING: CHEMPOTPY HAS NOT BEEN LOADED ... IT WILL NOT BE AVAILABLE FOR INITIAL SAMPLING")
 
+# Try importing fairchem
+try:
+  from fairchem.core import pretrained_mlip, FAIRChemCalculator
+except ImportError:
+  print("#VENUS WARNING: FAIRCHEM HAS NOT BEEN LOADED ... IT WILL NOT BE AVAILABLE FOR INITIAL SAMPLING")
+
 # Try importing Schnet
 try:
   import schnetpack as spk
   import torch
 except ImportError:
   print("#VENUS WARNING: SCHNET HAS NOT BEEN LOADED ... IT WILL NOT BE AVAILABLE FOR INITIAL SAMPLING")
+
+# Try importing MACE (with help from RITU RAJ)
+try:
+  from mace.calculators import MACECalculator
+except ImportError:
+  print("#VENUS WARNING: MACE HAS NOT BEEN LOADED ... IT WILL NOT BE AVAILABLE FOR INITIAL SAMPLING")
 
 # Try importing Physnet
 try:
@@ -250,7 +262,17 @@ try_physnet = False
 try_schnet = False
 try_sgdml = False
 try_qcenginegamess = False
-if (input_path.endswith(('.npz',))):
+if (input_path.endswith(('.model',))):
+  print("#VENUS INPUT FILE '"+input_path+"' LOOKS LIKE A MACE FILE SO WILL ATTEMPT TO READ IT IN AS SUCH...")
+  calc = MACECalculator(model_paths=input_path, default_dtype="float64")
+
+elif (input_path.endswith(('.pt',)) or input_path.endswith(('.pth',))):
+  print("#VENUS INPUT FILE '"+input_path+"' LOOKS LIKE AN UMA(FAIRCHEM) FILE SO WILL ATTEMPT TO READ IT IN AS SUCH...")
+# predictor = pretrained_mlip.get_predict_unit("uma-s-1p1", device="cpu")
+  predictor = pretrained_mlip.get_predict_unit(input_path, device="cpu")
+  calc = FAIRChemCalculator(predictor, task_name="omol")
+
+elif (input_path.endswith(('.npz',))):
 
   print("#VENUS INPUT FILE '"+input_path+"' LOOKS LIKE A SGDML FILE SO WILL ATTEMPT TO READ IT IN AS SUCH...")
   try:

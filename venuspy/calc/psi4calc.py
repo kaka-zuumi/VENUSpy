@@ -164,7 +164,7 @@ class psi4calculator(Calculator):
         # This is for initial guesses (only done ONCE at the start)
         if (not (self.init_wfn is None)):
             try:
-                print("Reading in initial wavefunction: ({0})".format(self.init_wfn),flush=True)
+                print("Reading in initial wavefunction: ({0})".format(self.init_wfn),flush=True)   # with help from ALLEN VINCENT
                 e, self.ref_wfn = psi4.energy(self.psi4method,restart_file=self.init_wfn,write_orbitals=self.movecs,return_wfn=True)
                 print("Succeeded reading in initial wavefunction!",flush=True)
             except:
