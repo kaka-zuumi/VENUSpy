@@ -258,6 +258,7 @@ def main():
     try_xtb = False
     try_mopac = False
     try_chempotpy = False
+    try_fairchem = False
     try_nwchem = False
     try_nwchemex = False
     try_physnet = False
@@ -268,11 +269,34 @@ def main():
       print("#VENUS INPUT FILE '"+input_path+"' LOOKS LIKE A MACE FILE SO WILL ATTEMPT TO READ IT IN AS SUCH...")
       calc = MACECalculator(model_paths=input_path, default_dtype="float64")
 
-    elif (input_path.endswith(('.pt',)) or input_path.endswith(('.pth',))):
+#   elif (input_path.endswith(('.pt',)) or input_path.endswith(('.pth',))):
+    elif (input_path.endswith(('.fairchem',))):
       print("#VENUS INPUT FILE '"+input_path+"' LOOKS LIKE AN UMA(FAIRCHEM) FILE SO WILL ATTEMPT TO READ IT IN AS SUCH...")
+
+      # Read the input file
+      with open(input_path, 'r') as f:
+
+        totallines = []
+        totalentries = []
+        for line in f:
+          strippedline=" ".join(line.split())
+          entries = strippedline.split(" ")
+          totallines.append(line)
+          totalentries = totalentries + entries
+
+        fairchem_charge = int(totalentries[0])
+        fairchem_spin =int(totalentries[1])
+        model_path = totalentries[2]
+        if (len(totalentries) > 3):
+            fairchem_task = totalentries[3]
+        else:
+            fairchem_task = "omol"
+        print("#VENUS FAIRCHEM  CHARGE: {:d} MULT: {:d}  MODEL: {:s}  TASK: {:s}".format(fairchem_charge,fairchem_spin,model_path,fairchem_task))
+
 #     predictor = pretrained_mlip.get_predict_unit("uma-s-1p1", device="cpu")
-      predictor = pretrained_mlip.get_predict_unit(input_path, device="cpu")
-      calc = FAIRChemCalculator(predictor, task_name="omol")
+      predictor = pretrained_mlip.get_predict_unit(model_path, device="cpu")
+      calc = FAIRChemCalculator(predictor, task_name=fairchem_task)
+      try_fairchem = True
 
     elif (input_path.endswith(('.npz',))):
     
@@ -464,6 +488,10 @@ def main():
     mol.set_calculator(calc)
     mol.calc = calc
     mol._calc = calc
+
+    if try_fairchem:
+      mol.info["charge"] = fairchem_charge
+      mol.info["spin"] = fairchem_spin
     
     # Get the output trajectory file ready
     trajfile = os.path.join(output_path, "production.traj")

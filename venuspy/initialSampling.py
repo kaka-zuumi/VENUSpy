@@ -158,27 +158,27 @@ class initialSampling:
             u = np.array([random.random(), random.random(), random.random()])
             u -= 0.5e0
             u2 = sum(u**2)
-            if (u2 > 1.0e-4):
-                u = u / np.sqrt(u2)
-                break
+            if (u2 < 0.25):
+                if (u2 > 1.0e-4):
+                    u = u / np.sqrt(u2)
+                    break
     
         # Second, get a random unit vector for the y-axis
         # orthogonal to the already-chosen x-axis
         while True:
             v = np.array([random.random(), random.random(), random.random()])
             v -= 0.5e0
-            v = np.cross(u,v)
             v2 = sum(v**2)
-            if (v2 > 1.0e-4):
-                v = v / np.sqrt(v2)
-                break
+            if (v2 < 0.25):
+                v = np.cross(u,v)
+                if (v2 > 1.0e-4):
+                    v = v / np.sqrt(v2)
+                    break
     
         # Third, define the z-axis to be the unit vector
-        # orthogonal to both the x- and y-axis, with the
-        # sign chosen randomly
-        w = np.cross(u,v)
-        if (random.random() > 0.5e0):
-            w = -w
+        # orthogonal to both the x- and y-axis, (the
+        # cross product produces a proper rotation)
+        w = np.cross(u,v)    # with help from ALLEN VINCENT
     
         # Three orthogonal unit vectors are one way to
         # construct a random rotation matrix
@@ -192,10 +192,12 @@ class initialSampling:
             u = 2 * np.pi * random.random()
             a = principalAxes[0] * np.sin(u) + principalAxes[1] * np.cos(u)
         else:
-            x = random.random()
-            y = random.random()
-            z = random.random()
-            a = np.array([x,y,z])
+            while True:
+                x = random.random() - 0.5
+                y = random.random() - 0.5
+                z = random.random() - 0.5
+                a = np.array([x,y,z])
+                if (sum(a**2) < 0.25): break
         return a / np.norm(a)
     
     # Calculate angular speed given the unit angular velocity,
