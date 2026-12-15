@@ -157,6 +157,8 @@ parser.add_argument("--EVIBb", type=float, help="Vibrational energy of atoms in 
 parser.add_argument("--EROTb", type=float, help="Rotational energy of atoms in second group (supply if using the 'microcanonical' initial sampling)")
 parser.add_argument("--TVIBb", type=float, help="Vibrational temperature of atoms in second group (supply if using the 'thermal' initial sampling)")
 parser.add_argument("--TROTb", type=float, help="Rotational temperature of atoms in second group (supply if using the 'thermal' initial sampling)")
+
+parser.add_argument("--seed", type=int, help="Seed for random number sampling (if not given, will use current time)")
 args = vars(parser.parse_args())
 
 ########################################################################################
@@ -285,11 +287,15 @@ elif (input_path.endswith(('.fairchem',))):
     fairchem_charge = int(totalentries[0])
     fairchem_spin =int(totalentries[1])
     model_path = totalentries[2]
-    print("#VENUS FAIRCHEM  CHARGE: {:d} MULT: {:d}  MODEL: {:s}".format(fairchem_charge,fairchem_spin,model_path))
+    if (len(totalentries) > 3):
+        fairchem_task = totalentries[3]
+    else:
+        fairchem_task = "omol"
+    print("#VENUS FAIRCHEM  CHARGE: {:d} MULT: {:d}  MODEL: {:s}  TASK: {:s}".format(fairchem_charge,fairchem_spin,model_path,fairchem_task))
 
 # predictor = pretrained_mlip.get_predict_unit("uma-s-1p1", device="cpu")
   predictor = pretrained_mlip.get_predict_unit(model_path, device="cpu")
-  calc = FAIRChemCalculator(predictor, task_name="omol")
+  calc = FAIRChemCalculator(predictor, task_name=fairchem_task)
   try_fairchem = True
 
 elif (input_path.endswith(('.npz',))):
@@ -338,6 +344,13 @@ else:
   try_schnet = True
 
 
+# Set the initial seed (for initial sampling, thermostats, etc.)
+# NOTE: certain packages like FAIRCHEM may themselves set the seed 
+#       so either load them before this or randomize their seeds too
+seed = args["seed"]
+if not (seed is None):
+  random.seed(seed)
+  np.random.seed(seed)
 
 
 if (try_schnet):

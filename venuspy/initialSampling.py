@@ -685,19 +685,34 @@ class initialSampling:
     
         Erot = 0.0e0
         L = np.zeros((3))
-    
+
+        # For linear molecules, 0=Ix<Iy=Iz (increasing x,y,z)
+        # For nonlinear molecules, Ix<=Iy<=Iz (increasing x,y,z)
+        # and we assume (a) Ix=Iy<Iz oblate or
+        #               (b) Ix<Iy=Iz prolate
+        # for a symmetric top but we relabel the "z-axis" to be the
+        # most different axis, which would be
+        #      (a)  oblate: (Ix,Iy) < Iz
+        #      (b) prolate: (Ix,Iy) > Iz
+        # such that (Ix,Iy) have quantum number J and
+        #              Iz    has quantum number K
+        # and so that
+        #      (i)  J = 0, 1, 2, ...            (but continuous)
+        #     (ii)  K = -K, -K+1, ..., K-1, K   (but continuous)
+        #    (iii)  the degeneracy g(J,K) depends only on J
+        # NOTE: this would incorrectly sample a spherical top
         if (not linear):
     
             # Look at the difference between the "axesMasses" or the
             # moment of inertia principal components to see which
             # axes are favored to be "spun on" as Lz
-            dI12 = axesMasses[0]-axesMasses[1]
-            dI23 = axesMasses[1]-axesMasses[2]
+            dI12 = axesMasses[1]-axesMasses[0]
+            dI23 = axesMasses[2]-axesMasses[1]
             if (dI12 <= dI23):
                 zAxis=2
             else:
                 zAxis=0
-    
+
             # Define a maximum L (idk why this value in particular)
             LzMAX = np.sqrt(20.0e0*axesMasses[zAxis]*self.kB*T)
     
@@ -754,13 +769,67 @@ class initialSampling:
             # Calculate the Erot contribution from this
             Erot = 0.5e0*(Erot + ((L[0]**2)/axesMasses[0]) + ((L[1]**2)/axesMasses[1]))
     
-        if (self.debug): print("#VENUS")
-        if (self.debug): print("#VENUS L CHOSEN FROM THERMAL DISTRIBUTION:", np.sqrt(sum(L**2)))
-        if (self.debug): print("#VENUS     DONE SELECTING L!")
-        if (self.debug): print("#VENUS")
+        if (self.debug):
+            invhbar = 1.0 / (units._hbar * (units.J * units.s))      # Note: make sure that hbar in internal units = 0.06465415105180661
+            Lmag = np.sqrt(sum(L**2))
+            J = Lmag * invhbar
+            JX = L[1] * invhbar
+            JY = L[2-zAxis] * invhbar
+            print("#VENUS")
+            print("#VENUS L CHOSEN FROM THERMAL DISTRIBUTION:", Lmag)
+            if linear:
+                print("#VENUS     J: {:.4f} (JX,JY): {:.4f} {:.4f}  (IX,IY): {:.3f} {:.3f}".format(J,JX,JY,axesMasses[1],axesMasses[2]))
+            else:
+                K = L[zAxis] *invhbar
+                print("#VENUS     J: {:.4f} (JX,JY): {:.4f} {:.4f}  (IX,IY): {:.3f} {:.3f}    K: {:.4f}  IZ: {:.3f}".format(J,JX,JY,axesMasses[1],axesMasses[2-zAxis],K,axesMasses[zAxis]))
+            print("#VENUS     DONE SELECTING L!")
+            print("#VENUS")
     
         return Erot, L
     
+    # With help from ALLEN VINCENT
+    def chooseAngularMomentumFromAsymmetricTopThermalDistribution(self,linear,axesMasses,T):
+
+        # Classical Boltzmann distribution of a rigid rotor at temperature T:
+        # the body-frame angular momentum components along the principal axes are
+        # independent Gaussians, P(L_k) ~ exp(-L_k^2 / (2 I_k kB T)), k = each principal axis.
+        # Works for any ordering of axesMasses. For a linear molecule the axis with
+        # the (near) zero moment of inertia gets no angular momentum.
+        Erot = 0.0e0
+        L = np.zeros((3))
+        I = np.array(axesMasses, dtype=float)
+        if (linear):
+            sampledAxes = [k for k in range(3) if k != int(np.argmin(I))]
+        else:
+            dI12 = axesMasses[1]-axesMasses[0]
+            dI23 = axesMasses[2]-axesMasses[1]
+            if (dI12 <= dI23):
+                zAxis=2
+            else:
+                zAxis=0
+            sampledAxes = [0, 1, 2]
+        for k in sampledAxes:
+            L[k] = random.gauss(0.0, np.sqrt(I[k]*self.kB*T))
+            Erot += 0.5e0 * (L[k]**2) / I[k]
+
+        if (self.debug):
+            invhbar = 1.0 / (units._hbar * (units.J * units.s))      # Note: make sure that hbar in internal units = 0.06465415105180661
+            Lmag = np.sqrt(sum(L**2))
+            J = Lmag * invhbar
+            JX = L[1] * invhbar
+            JY = L[2-zAxis] * invhbar
+            print("#VENUS")
+            print("#VENUS L CHOSEN FROM THERMAL DISTRIBUTION:", Lmag)
+            if linear:
+                print("#VENUS     J: {:.4f} (JX,JY): {:.4f} {:.4f}  (IX,IY): {:.3f} {:.3f}".format(J,JX,JY,axesMasses[1],axesMasses[2]))
+            else:
+                K = L[zAxis] *invhbar
+                print("#VENUS     J: {:.4f} (JX,JY): {:.4f} {:.4f}  (IX,IY): {:.3f} {:.3f}    K: {:.4f}  IZ: {:.3f}".format(J,JX,JY,axesMasses[1],axesMasses[2-zAxis],K,axesMasses[zAxis]))
+            print("#VENUS     DONE SELECTING L!")
+            print("#VENUS")
+
+        return Erot, L
+
     # Choose vibrational quantum numbers from a thermal
     # distribution
     def chooseVibrationalQuantaFromThermalDistribution(self,freqs,T):
@@ -1218,9 +1287,8 @@ class initialSampling:
             masses = self.mol.get_masses()
     
             I = self.getMomentOfInertia(masses[reactantIndexes],relativeQ0[reactantIndexes])
-            axesMasses, axesVectors = self.getPrincipalAxes(I)
+            axesMasses, axesVectors = self.getPrincipalAxes(I)                                 # Axes are in order of DECREASING moments of inertia
             axesMasses  = np.array([axesMasses[2], axesMasses[1], axesMasses[0]] )   # Switch axes so that they are in INCREASING order instead
-#           axesVectors = np.array([axesVectors[2],axesVectors[1],axesVectors[0]])   # Switch axes so that they are in INCREASING order instead
             Ix,Iy,Iz = np.copy(axesVectors[:,2]), np.copy(axesVectors[:,1]), np.copy(axesVectors[:,0]) 
             axesVectors[:,0], axesVectors[:,1], axesVectors[:,2] = Ix, Iy, Iz        # Switch axes so that they are in INCREASING order instead
     
@@ -1278,6 +1346,9 @@ class initialSampling:
             Natoms = len(reactantIndexes)
     
             q = self.mol.get_positions()[reactantIndexes]
+
+
+
 
             if (self.debug):
                 print("#VENUS")

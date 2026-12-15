@@ -159,6 +159,8 @@ def main():
     parser.add_argument("--EROTb", type=float, help="Rotational energy of atoms in second group (supply if using the 'microcanonical' initial sampling)")
     parser.add_argument("--TVIBb", type=float, help="Vibrational temperature of atoms in second group (supply if using the 'thermal' initial sampling)")
     parser.add_argument("--TROTb", type=float, help="Rotational temperature of atoms in second group (supply if using the 'thermal' initial sampling)")
+
+    parser.add_argument("--seed", type=int, help="Seed for random number sampling (if not given, will use current time)")
     args = vars(parser.parse_args())
     
     ########################################################################################
@@ -240,7 +242,7 @@ def main():
       vibrationSampling.append(args["TVIBb"])
       rotationSampling.append(args["TROTb"])
 
-    
+
     # Note:
     # Right now, all arguments are mandatory (even though this does
     # not raise a warning) except for isotopeMassesFile
@@ -343,7 +345,14 @@ def main():
     else:
       try_schnet = True
     
-    
+   
+    # Set the initial seed (for initial sampling, thermostats, etc.)
+    # NOTE: certain packages like FAIRCHEM may themselves set the seed
+    #       so either load them before this or randomize their seeds too
+    seed = args["seed"]
+    if not (seed is None):
+      random.seed(seed)
+      np.random.seed(seed)
     
     
     if (try_schnet):
